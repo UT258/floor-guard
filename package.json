@@ -1,0 +1,16 @@
+{
+  "name": "structural-sentinel-proxy",
+  "version": "1.0.0",
+  "description": "Real-time WebSocket proxy for ESP32 sensor data",
+  "main": "proxy-server-ws.js",
+  "scripts": {
+    "start": "node proxy-server-ws.js",
+    "legacy": "node proxy-server.js"
+  },
+  "dependencies": {
+    "ws": "^8.14.2"
+  },
+  "keywords": ["esp32", "websocket", "proxy", "iot"],
+  "author": "Structural Sentinel Team",
+  "license": "MIT"
+}

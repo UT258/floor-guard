@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Structural Sentinel Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+    body { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; }
+    
+    .gradient-text { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    
+    .card-hover { transition: all .3s cubic-bezier(0.4, 0, 0.2, 1); }
+    .card-hover:hover { transform: translateY(-8px) scale(1.02); box-shadow: 0 25px 50px rgba(0,0,0,.25); }
+    
+    .sensor-card:hover { transform: translateY(-4px) scale(1.05) !important; box-shadow: 0 20px 40px rgba(139, 92, 246, 0.3) !important; }
+    
+    .sensor-card:hover { transform: translateY(-4px) scale(1.05); box-shadow: 0 20px 40px rgba(139, 92, 246, 0.3); }
+    
+    .glass { background: rgba(255,255,255,0.95); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.3); }
+    
+    .status-green { background: linear-gradient(135deg,#10b98144,#10b9812a); border-left: 5px solid #10b981; }
+    .status-yellow { background: linear-gradient(135deg,#f59e0b44,#f59e0b2a); border-left: 5px solid #f59e0b; }
+    .status-red { background: linear-gradient(135deg,#ef444444,#ef44442a); border-left: 5px solid #ef4444; }
+    .status-gray { background: linear-gradient(135deg,#6b728044,#6b72802a); border-left: 5px solid #6b7280; }
+    
+    .pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+    
+    .sensor-card { background: linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.7) 100%); backdrop-filter: blur(10px); border: 2px solid rgba(255,255,255,0.5); box-shadow: 0 8px 32px rgba(0,0,0,0.1); }
+    
+    .sensor-value { font-size: 3rem; font-weight: 900; line-height: 1; letter-spacing: -0.02em; }
+    .sensor-value.green { color: #10b981; }
+    .sensor-value.blue { color: #3b82f6; }
+    .sensor-value.red { color: #ef4444; }
+    .sensor-value.purple { color: #8b5cf6; }
+    
+    .status-badge { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1.5rem; border-radius: 9999px; font-size: 0.875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+    .connected { background: linear-gradient(135deg, #10b981, #059669); color: white; }
+    .disconnected { background: linear-gradient(135deg, #ef4444, #dc2626); color: white; }
+    .connecting { background: linear-gradient(135deg, #f59e0b, #d97706); color: white; }
+    
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-in { animation: fadeInUp 0.6s ease-out forwards; }
+    .delay-1 { animation-delay: 0.1s; opacity: 0; }
+    .delay-2 { animation-delay: 0.2s; opacity: 0; }
+    .delay-3 { animation-delay: 0.3s; opacity: 0; }
+    .delay-4 { animation-delay: 0.4s; opacity: 0; }
+  </style>
+</head>
+<body class="bg-gray-50">
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-40 glass shadow-xl">
+    <div class="max-w-7xl mx-auto px-6 py-5 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 to-purple-800 flex items-center justify-center shadow-lg">
+          <i class="fas fa-building text-white text-xl"></i>
+        </div>
+        <span class="text-2xl font-black gradient-text">Structural Sentinel</span>
+      </div>
+      <div class="flex items-center space-x-3">
+        <a href="index.html" class="px-4 py-2 rounded-xl glass hover:bg-white transition font-semibold text-gray-700">Home</a>
+        <button id="refreshBtn" class="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-purple-700 text-white font-bold hover:shadow-2xl transition transform hover:scale-105">
+          <i class="fas fa-sync"></i> Refresh All
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Page Title -->
+  <section class="max-w-7xl mx-auto px-6 pt-10 pb-6">
+    <h1 class="text-5xl font-black text-white mb-3 drop-shadow-lg">Rescue Dashboard</h1>
+    <p class="text-white text-lg font-medium opacity-90">Real-time ESP32 sensor data • Floor-wise stability monitoring</p>
+  </section>
+
+  <!-- KPI Cards -->
+  <section class="max-w-7xl mx-auto px-6 py-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div class="glass rounded-2xl p-6 card-hover shadow-xl animate-in delay-1">
+      <div class="flex items-center gap-3 mb-2">
+        <i class="fas fa-building text-purple-600 text-2xl"></i>
+        <div class="text-purple-600 text-sm font-bold uppercase tracking-wide">Total Floors</div>
+      </div>
+      <div id="kpiFloors" class="text-5xl font-black text-gray-800">0</div>
+    </div>
+    <div class="glass rounded-2xl p-6 card-hover shadow-xl animate-in delay-2">
+      <div class="flex items-center gap-3 mb-2">
+        <i class="fas fa-exclamation-triangle text-red-600 text-2xl"></i>
+        <div class="text-red-600 text-sm font-bold uppercase tracking-wide">Active Hazards</div>
+      </div>
+      <div id="kpiHazards" class="text-5xl font-black text-gray-800">0</div>
+    </div>
+  </section>
+
+  <!-- Main Grid -->
+  <section class="max-w-7xl mx-auto px-6 pb-10 space-y-6">
+    <!-- ESP32 Sensor Panel (Main Focus) -->
+    <div class="glass rounded-3xl p-8 shadow-2xl animate-in delay-1">
+      <div class="flex items-center justify-between mb-8">
+        <div class="flex items-center gap-4">
+          <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-purple-600 to-purple-800 flex items-center justify-center shadow-lg">
+            <i class="fas fa-microchip text-white text-2xl"></i>
+          </div>
+          <div>
+            <h3 class="font-black text-3xl text-gray-800">ESP32 Live Sensor</h3>
+            <p class="text-gray-600 text-sm font-semibold mt-1">Real-time structural monitoring</p>
+          </div>
+        </div>
+        <button id="readEsp" class="px-6 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-purple-700 text-white font-bold hover:shadow-2xl transition transform hover:scale-105">
+          <i class="fas fa-sync-alt"></i> Refresh
+        </button>
+      </div>
+      
+      <div id="connectionStatus" class="mb-8 p-5 rounded-2xl bg-gradient-to-r from-yellow-50 to-orange-50 border-2 border-yellow-300">
+        <div class="flex items-center gap-4">
+          <div class="animate-spin"><i class="fas fa-circle-notch text-yellow-600 text-2xl"></i></div>
+          <span class="text-base font-bold text-yellow-900">Connecting to ESP32 (real-time)...</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div class="sensor-card rounded-2xl p-8 card-hover transform transition-all duration-300">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center">
+              <i class="fas fa-weight text-blue-600 text-2xl"></i>
+            </div>
+            <div class="text-gray-600 text-xs font-black uppercase tracking-wider">G-Force</div>
+          </div>
+          <div id="espG" class="sensor-value blue mb-2">0.000 g</div>
+          <div class="h-1 bg-gradient-to-r from-blue-400 to-blue-600 rounded-full"></div>
+        </div>
+        <div class="sensor-card rounded-2xl p-8 card-hover transform transition-all duration-300">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-12 h-12 rounded-xl bg-red-100 flex items-center justify-center">
+              <i class="fas fa-thermometer-half text-red-600 text-2xl"></i>
+            </div>
+            <div class="text-gray-600 text-xs font-black uppercase tracking-wider">Temperature</div>
+          </div>
+          <div id="espT" class="sensor-value red mb-2">0.0°</div>
+          <div class="h-1 bg-gradient-to-r from-red-400 to-red-600 rounded-full"></div>
+        </div>
+        <div class="sensor-card rounded-2xl p-8 card-hover transform transition-all duration-300">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-12 h-12 rounded-xl bg-blue-100 flex items-center justify-center">
+              <i class="fas fa-tint text-cyan-600 text-2xl"></i>
+            </div>
+            <div class="text-gray-600 text-xs font-black uppercase tracking-wider">Humidity</div>
+          </div>
+          <div id="espH" class="sensor-value blue mb-2">0.0%</div>
+          <div class="h-1 bg-gradient-to-r from-cyan-400 to-cyan-600 rounded-full"></div>
+        </div>
+        <div class="sensor-card rounded-2xl p-8 card-hover transform transition-all duration-300">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-12 h-12 rounded-xl bg-purple-100 flex items-center justify-center">
+              <i class="fas fa-shield-alt text-purple-600 text-2xl"></i>
+            </div>
+            <div class="text-gray-600 text-xs font-black uppercase tracking-wider">Status</div>
+          </div>
+          <div id="espS" class="text-3xl font-black mb-2"><span class="text-gray-400">---</span></div>
+          <div class="h-1 bg-gradient-to-r from-purple-400 to-purple-600 rounded-full"></div>
+        </div>
+      </div>
+      
+      <div class="flex items-center justify-between text-sm font-bold bg-gradient-to-r from-purple-50 to-blue-50 p-4 rounded-xl">
+        <div class="flex items-center gap-2">
+          <div class="w-3 h-3 rounded-full pulse" id="connectionDot" style="background: #f59e0b;"></div>
+          <span class="text-gray-700">Source: <span id="espEndpoint" class="text-purple-600">WebSocket</span></span>
+        </div>
+        <div class="text-gray-600"><i class="fas fa-bolt text-purple-600"></i> Real-time updates</div>
+      </div>
+    </div>
+
+    <!-- Secondary Grid: Floor Status & Charts -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Floors Status -->
+    <div class="space-y-4">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-2xl font-black text-white drop-shadow-lg">Floor Status</h2>
+        <div class="flex items-center gap-3 text-sm font-bold">
+          <span class="inline-flex items-center gap-1.5 text-white"><span class="w-3 h-3 bg-green-500 rounded-full shadow-lg"></span>Safe</span>
+          <span class="inline-flex items-center gap-1.5 text-white"><span class="w-3 h-3 bg-yellow-500 rounded-full shadow-lg"></span>Caution</span>
+          <span class="inline-flex items-center gap-1.5 text-white"><span class="w-3 h-3 bg-red-500 rounded-full shadow-lg"></span>Danger</span>
+        </div>
+      </div>
+      <div id="single-node-note" class="hidden text-xs text-white bg-purple-600 bg-opacity-20 p-2 rounded-lg mb-2 font-semibold">Single sensor mode: synthetic Floor 1 derived from node values.</div>
+      <div id="floors" class="space-y-4"></div>
+    </div>
+
+    <!-- Charts -->
+    <div class="space-y-4">
+      <div class="glass rounded-2xl p-6 shadow-xl">
+        <div class="flex items-center gap-3 mb-4">
+          <i class="fas fa-chart-line text-purple-600 text-xl"></i>
+          <h3 class="font-black text-xl text-gray-800">Tilt Analysis</h3>
+        </div>
+        <canvas id="chartTilt" height="200"></canvas>
+      </div>
+      <div class="glass rounded-2xl p-6 shadow-xl">
+        <div class="flex items-center gap-3 mb-4">
+          <i class="fas fa-history text-purple-600 text-xl"></i>
+          <h3 class="font-black text-xl text-gray-800">Sensor History</h3>
+        </div>
+        <div class="space-y-3 text-sm">
+          <div class="flex justify-between items-center p-3 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg">
+            <span class="font-semibold text-gray-700">Last Reading:</span>
+            <span id="lastReading" class="font-bold text-purple-600">--:--:--</span>
+          </div>
+          <div class="flex justify-between items-center p-3 bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg">
+            <span class="font-semibold text-gray-700">Uptime:</span>
+            <span id="uptime" class="font-bold text-green-600">0s</span>
+          </div>
+          <div class="flex justify-between items-center p-3 bg-gradient-to-r from-purple-50 to-pink-50 rounded-lg">
+            <span class="font-semibold text-gray-700">Updates Received:</span>
+            <span id="updateCount" class="font-bold text-purple-600">0</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    </div>
+
+  </section>
+
+  <!-- Footer -->
+  <footer class="glass mt-10">
+    <div class="max-w-7xl mx-auto px-6 py-8 text-sm text-gray-700 flex justify-between font-semibold">
+      <span>© 2025 Structural Sentinel</span>
+      <span>Real-time IoT monitoring • LoRa mesh architecture</span>
+    </div>
+  </footer>
+
+  <script>
+    function statusClass(item){
+      if(item.hazard || item.tilt >= 4) return 'status-red';
+      if(item.tilt >= 2) return 'status-yellow';
+      return 'status-green';
+    }
+
+    function renderFloors(items){
+      const wrap = document.getElementById('floors');
+      if(!items || items.length === 0){
+        wrap.innerHTML = '<div class="glass rounded-2xl p-8 text-center"><div class="text-gray-400 text-lg font-semibold mb-2"><i class="fas fa-wifi-slash text-3xl mb-4"></i><br>No floor data available</div><div class="text-gray-500 text-sm">Waiting for ESP32 connection...</div></div>';
+        return;
+      }
+      wrap.innerHTML = '';
+      items.forEach(it => {
+        const div = document.createElement('div');
+        div.className = `glass rounded-2xl p-6 border-2 card-hover ${statusClass(it)}`;
+        div.innerHTML = `
+          <div class="flex items-start justify-between">
+            <div class="flex-1">
+              <div class="flex items-center gap-3 mb-4">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 to-purple-800 flex items-center justify-center text-white font-black text-lg">${it.floor}</div>
+                <div class="text-2xl font-black text-gray-800">Floor ${it.floor}</div>
+              </div>
+              <div class="space-y-2">
+                <div class="flex items-center justify-between p-3 bg-white bg-opacity-50 rounded-lg">
+                  <span class="text-sm text-gray-700 font-bold"><i class="fas fa-angle-double-up w-6 text-purple-600"></i> Tilt Angle</span>
+                  <span class="text-xl font-black text-purple-600">${it.tilt}°</span>
+                </div>
+                <div class="flex items-center justify-between p-3 bg-white bg-opacity-50 rounded-lg">
+                  <span class="text-sm text-gray-700 font-bold"><i class="fas fa-exclamation-triangle w-6 ${it.hazard ? 'text-red-600' : 'text-green-600'}"></i> Hazard Alert</span>
+                  <span class="text-lg font-black ${it.hazard ? 'text-red-600' : 'text-green-600'}">${it.hazard ? 'YES' : 'NO'}</span>
+                </div>
+              </div>
+            </div>
+            <div class="text-5xl ml-4">${it.hazard || it.tilt>=4 ? '⛔' : (it.tilt>=2 ? '⚠️' : '✅')}</div>
+          </div>`;
+        wrap.appendChild(div);
+      });
+    }
+
+    let tiltChart;
+    function renderCharts(items){
+      const labels = items.map(i=>`Floor ${i.floor}`).reverse();
+      const tilt = items.map(i=>i.tilt).reverse();
+      const ctxT = document.getElementById('chartTilt');
+      if(tiltChart) tiltChart.destroy();
+      tiltChart = new Chart(ctxT, { 
+        type:'line', 
+        data:{ 
+          labels, 
+          datasets:[{ 
+            label:'Tilt (°)', 
+            data:tilt, 
+            borderColor:'#8b5cf6', 
+            backgroundColor:'#8b5cf622', 
+            fill:true,
+            tension: 0.4,
+            borderWidth: 3,
+            pointRadius: 5,
+            pointBackgroundColor: '#8b5cf6',
+            pointBorderColor: '#fff',
+            pointBorderWidth: 2
+          }] 
+        }, 
+        options:{ 
+          plugins:{ 
+            legend:{ display:false } 
+          }, 
+          scales:{ 
+            y:{ 
+              beginAtZero:true,
+              grid: { color: '#e5e7eb' },
+              ticks: { font: { weight: 'bold' } }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { font: { weight: 'bold' } }
+            }
+          } 
+        } 
+      });
+    }
+
+    let updateCounter = 0;
+    let startTime = Date.now();
+
+    function updateKPIs(items){
+      document.getElementById('kpiFloors').textContent = items.length;
+      document.getElementById('kpiHazards').textContent = items.filter(i=>i.hazard).length;
+    }
+    
+    function updateStats(){
+      const now = new Date();
+      document.getElementById('lastReading').textContent = now.toLocaleTimeString();
+      
+      const uptime = Math.floor((Date.now() - startTime) / 1000);
+      const mins = Math.floor(uptime / 60);
+      const secs = uptime % 60;
+      document.getElementById('uptime').textContent = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+      
+      updateCounter++;
+      document.getElementById('updateCount').textContent = updateCounter;
+    }
+
+    // Initialize with empty state
+    renderFloors([]);
+    document.getElementById('kpiFloors').textContent = '0';
+    document.getElementById('kpiHazards').textContent = '0';
+    document.getElementById('lastReading').textContent = '--:--:--';
+    document.getElementById('uptime').textContent = '0s';
+    document.getElementById('updateCount').textContent = '0';
+
+    document.getElementById('refreshBtn').addEventListener('click', () => {
+      readEsp(); // Manual refresh only refreshes ESP32 data
+    });
+
+    // ESP32 live reader - WebSocket for real-time updates
+    const readBtn = document.getElementById('readEsp');
+    const espG = document.getElementById('espG');
+    const espT = document.getElementById('espT');
+    const espH = document.getElementById('espH');
+    const espS = document.getElementById('espS');
+    
+    let ws = null;
+    let reconnectInterval = null;
+
+    function connectWebSocket() {
+      if (ws && ws.readyState === WebSocket.OPEN) return;
+      
+      setEspMode('connecting', 'WebSocket → ESP32');
+      ws = new WebSocket('ws://localhost:3000');
+      
+      ws.onopen = () => {
+        console.log('✅ WebSocket connected');
+        setEspMode('live', 'WebSocket → ESP32');
+        if (reconnectInterval) {
+          clearInterval(reconnectInterval);
+          reconnectInterval = null;
+        }
+      };
+      
+      ws.onmessage = (event) => {
+        try {
+          const json = JSON.parse(event.data);
+          if (json.error) {
+            throw new Error(json.message || json.error);
+          }
+          applyEspJson(json);
+        } catch (err) {
+          console.error('WebSocket message error:', err);
+        }
+      };
+      
+      ws.onerror = (error) => {
+        console.error('WebSocket error:', error);
+      };
+      
+      ws.onclose = () => {
+        console.log('❌ WebSocket disconnected');
+        setEspMode('fallback', 'Disconnected', new Error('WebSocket connection lost'));
+        renderEsp({ g: 0, t: 0, h: 0, status: 'disconnected' });
+        
+        // Auto-reconnect every 3 seconds
+        if (!reconnectInterval) {
+          reconnectInterval = setInterval(() => {
+            console.log('🔄 Attempting to reconnect...');
+            connectWebSocket();
+          }, 3000);
+        }
+      };
+    }
+    
+    // Fallback HTTP polling function
+    async function readEsp(){
+      const url = 'http://localhost:3000/esp-data';
+      setEspMode('connecting', 'Proxy → ESP32');
+
+      try {
+        const resp = await fetch(url, { 
+          method: 'GET',
+          headers: {'Accept': 'application/json'},
+          cache: 'no-store',
+          mode: 'cors'
+        });
+
+        if (!resp.ok) {
+          throw new Error('Proxy server not responding (HTTP ' + resp.status + ')');
+        }
+
+        const json = await resp.json();
+        
+        // Check if ESP32 is actually reachable
+        if (json.error) {
+          throw new Error(json.message || json.error);
+        }
+        
+        setEspMode('live', 'Proxy → ESP32');
+        applyEspJson(json);
+      } catch (err) {
+        console.error('Connection error:', err);
+        setEspMode('fallback', 'Proxy', err);
+        // Show disconnected state with zeros
+        renderEsp({ g: 0, t: 0, h: 0, status: 'disconnected' });
+      }
+    }
+
+    function parseFromHtml(html){
+      // Extract values from HTML text format
+      try {
+        const gMatch = html.match(/G-Force:\s*([\d.]+)\s*g/i);
+        const tMatch = html.match(/Temperature:\s*([\d.]+)\s*°?C/i);
+        const hMatch = html.match(/Humidity:\s*([\d.]+)\s*%/i);
+        const sMatch = html.match(/Status:\s*(\w+)/i);
+        
+        if(gMatch || tMatch || hMatch){
+          return {
+            gForce: gMatch ? parseFloat(gMatch[1]) : 0,
+            temperature: tMatch ? parseFloat(tMatch[1]) : 0,
+            humidity: hMatch ? parseFloat(hMatch[1]) : 0,
+            status: sMatch ? sMatch[1].toLowerCase() : 'unknown'
+          };
+        }
+      } catch(e){ }
+      return null;
+    }
+
+    function sanitizeHost(h){
+      return h.replace(/https?:\/\//,'').replace(/\/$/,'');
+    }
+
+    function safeParseJson(str){
+      try { return JSON.parse(str); } catch { return null; }
+    }
+
+    function setEspMode(mode, host, err){
+      const statusEl = document.getElementById('connectionStatus');
+      const dotEl = document.getElementById('connectionDot');
+      const endpointEl = document.getElementById('espEndpoint');
+      
+      if(mode==='connecting'){
+        statusEl.className = 'mb-6 p-4 rounded-xl bg-gradient-to-r from-yellow-50 to-orange-50 border-2 border-yellow-300';
+        statusEl.innerHTML = '<div class="flex items-center gap-3"><div class="animate-spin"><i class="fas fa-circle-notch text-yellow-600 text-xl"></i></div><span class="text-sm font-bold text-yellow-900">Connecting to ESP32 (real-time)...</span></div>';
+        dotEl.style.background = '#f59e0b';
+        dotEl.classList.add('pulse');
+        endpointEl.textContent = host;
+        return;
+      }
+      
+      if(mode==='live'){
+        statusEl.className = 'mb-6 p-4 rounded-xl bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-300';
+        statusEl.innerHTML = '<div class="flex items-center gap-3"><i class="fas fa-bolt text-green-600 text-xl"></i><span class="text-sm font-bold text-green-900">⚡ Real-time data streaming from ESP32</span></div>';
+        dotEl.style.background = '#22c55e';
+        dotEl.classList.remove('pulse');
+        endpointEl.textContent = host;
+        return;
+      }
+      
+      if(mode==='fallback'){
+        const msg = err ? (err.message || 'Network error') : 'Connection failed';
+        statusEl.className = 'mb-6 p-4 rounded-xl bg-gradient-to-r from-red-50 to-rose-50 border-2 border-red-300';
+        statusEl.innerHTML = `<div><div class="flex items-center gap-3 mb-3"><i class="fas fa-exclamation-triangle text-red-600 text-xl"></i><span class="text-sm font-black text-red-900">Connection Failed</span></div><div class="text-sm font-semibold text-red-800 mb-3">${msg}</div><div class="text-xs text-red-700 bg-red-100 p-3 rounded-lg font-semibold">💡 Troubleshooting:<br>1. Start proxy: <code class="bg-red-200 px-2 py-1 rounded font-mono">node proxy-server.js</code><br>2. Connect to ESP32 WiFi network<br>3. Verify ESP32 is at 192.168.4.1</div></div>`;
+        dotEl.style.background = '#ef4444';
+        dotEl.classList.add('pulse');
+        endpointEl.textContent = 'Disconnected';
+        return;
+      }
+    }
+
+    // Accept JSON shape:
+    // { gForce:0.62, temperature:21.4, humidity:55.9, status:'danger', floors:[{floor:1, occupancy:7, tilt:0.3, hazard:false}, ...] }
+    // Alternative field names allowed: g, t, h, s.
+    function applyEspJson(j){
+      const reading = {
+        g: j.gForce ?? j.g ?? 0,
+        t: j.temperature ?? j.t ?? 0,
+        h: j.humidity ?? j.h ?? 0,
+        status: j.status ?? j.s ?? inferStatusFromValues(j)
+      };
+      renderEsp(reading);
+      updateStats();
+      
+      const floorsWrap = document.getElementById('floors');
+      const singleNote = document.getElementById('single-node-note');
+      if(Array.isArray(j.floors) && j.floors.length){
+        singleNote.classList.add('hidden');
+        // Normalize floors (no occupancy)
+        const norm = j.floors.map(f => ({
+          floor: f.floor,
+            tilt: f.tilt ?? f.angle ?? 0,
+            hazard: !!(f.hazard ?? f.alert ?? (f.status==='danger'))
+        })).sort((a,b)=>b.floor-a.floor);
+        renderFloors(norm);
+        renderCharts(norm);
+        updateKPIs(norm);
+      } else {
+        // Single sensor payload only: synthesize one floor
+        const tiltApprox = +(reading.g * 5).toFixed(1); // heuristic scaling
+        const hazard = reading.status === 'danger';
+        const synthetic = [{ floor: 1, tilt: tiltApprox, hazard }];
+        singleNote.classList.remove('hidden');
+        renderFloors(synthetic);
+        renderCharts(synthetic);
+        updateKPIs(synthetic);
+      }
+    }
+
+    function inferStatusFromValues(j){
+      const g = j.gForce ?? j.g ?? 0;
+      const t = j.temperature ?? j.t ?? 0;
+      const h = j.humidity ?? j.h ?? 0;
+      if(g>=1.0 || t>=35 || h>=80) return 'danger';
+      if(g>=0.7 || t>=30 || h>=70) return 'caution';
+      return 'safe';
+    }
+
+    function renderEsp(r){
+      espG.textContent = `${r.g.toFixed(3)} g`;
+      espT.textContent = `${r.t.toFixed(1)} °C`;
+      espH.textContent = `${r.h.toFixed(1)} %`;
+      
+      let statusHtml = '';
+      if(r.status === 'danger' || r.status === 'disconnected'){
+        statusHtml = '<span class="text-red-600 font-bold">⛔ ' + (r.status === 'disconnected' ? 'OFFLINE' : 'DANGER') + '</span>';
+      } else if(r.status === 'caution'){
+        statusHtml = '<span class="text-yellow-600 font-bold">⚠️ CAUTION</span>';
+      } else {
+        statusHtml = '<span class="text-green-600 font-bold">✅ SAFE</span>';
+      }
+      espS.innerHTML = statusHtml;
+    }
+
+    readBtn.addEventListener('click', () => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        // Already connected, just log
+        console.log('✅ Already connected via WebSocket');
+      } else {
+        // Try to reconnect
+        connectWebSocket();
+      }
+    });
+    
+    // Start WebSocket connection immediately
+    connectWebSocket();
+  </script>
+</body>
+</html>
